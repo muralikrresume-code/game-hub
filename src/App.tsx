@@ -1,4 +1,12 @@
-import { Box, Flex, Grid, GridItem, HStack, Show } from "@chakra-ui/react";
+import {
+  Box,
+  Text,
+  Flex,
+  Grid,
+  GridItem,
+  HStack,
+  Show,
+} from "@chakra-ui/react";
 import { useState } from "react";
 import GameGrid from "./components/GameGrid";
 // import GameHeading from "./components/GameHeading";
@@ -19,7 +27,30 @@ export interface GameQuery {
 function App() {
   return (
     <>
-      <GameGrid />
+      <Grid
+        templateAreas={{
+          base: `"nav" "main"`,
+          lg: `"nav nav" "aside main"`,
+        }}
+        templateColumns={{
+          base: "1fr",
+          lg: "250px 1fr",
+        }}
+      >
+        <GridItem area="nav">
+          <NavBar />
+        </GridItem>
+        <Show above="lg">
+          <GridItem area="aside" paddingX={5}>
+            <Text>Aside</Text>
+          </GridItem>
+        </Show>
+        <GridItem area="main">
+          <Text>Main</Text>
+          <Box paddingLeft={2}></Box>
+          {/* <GameGrid /> */}
+        </GridItem>
+      </Grid>
     </>
   );
 }
