@@ -1,8 +1,8 @@
 import axios from "axios";
 
 export default axios.create({
-  baseURL: "http://localhost:3001/api/",
+  baseURL: "https://api.rawg.io/api/",
   params: {
-    key: "c7b18323a47d40c394ea5b019646b1f5",
+    key: "0c735c99a4074222b0485c837c4dcd5d",
   },
 });

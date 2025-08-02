@@ -46,9 +46,8 @@ function App() {
           </GridItem>
         </Show>
         <GridItem area="main">
-          <Text>Main</Text>
           <Box paddingLeft={2}></Box>
-          {/* <GameGrid /> */}
+          <GameGrid />
         </GridItem>
       </Grid>
     </>
