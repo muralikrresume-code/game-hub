@@ -1,18 +1,16 @@
 {
   "compilerOptions": {
     "jsx": "react-jsx",
-    "target": "ESNext",
-    "module": "ESNext",
-    "moduleResolution": "node",
-    "esModuleInterop": true,
+    "module": "ESNext", // For Vite/react
+    "moduleResolution": "bundler", // For Vite
+    "target": "ES2022",
     "strict": true,
-    "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true /* Skip type checking all .d.ts files. */,
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["./src/*"]
-    }
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["vite/client"],
+    "outDir": "./dist",
+    "rootDir": "./src"
   },
-  "include": ["src"],
+  "include": ["src", "server.ts", "server", "tsconfig.server.json"],
   "exclude": ["node_modules"]
 }

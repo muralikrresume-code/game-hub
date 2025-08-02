@@ -8,7 +8,7 @@ const GameGrid = () => {
       {error && <Text>{error}</Text>}
       <ul>
         {games?.map((game) => (
-          <li key={game.id}>{game.name}</li>
+          <li key={game.genre + game.id}>{game.name}</li>
         ))}
       </ul>
     </>

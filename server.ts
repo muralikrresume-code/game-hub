@@ -1,21 +1,20 @@
-import { fileURLToPath } from "url";
-import { dirname } from "path";
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
 import express, { Request, Response } from "express";
 import bodyParser from "body-parser";
 import cors from "cors";
-import fs from "fs";
+import { promises as fs } from "fs";
 import path from "path";
 
-// Type definitions
-interface User {
-  id: number;
-  name: string;
-  email: string;
-}
+import { dirname } from "path";
+import { fileURLToPath } from "url";
+const __filename = fileURLToPath(new URL(import.meta.url));
+const __dirname = dirname(__filename);
 
+// Constants
+const PORT = 3001;
+const DATA_PATH = path.join(__dirname, "data");
+const GENRES_FILE = path.join(DATA_PATH, "genres.json");
+
+// Type definitions
 interface Game {
   id: number;
   slug: string;
@@ -23,256 +22,340 @@ interface Game {
   added: number;
 }
 
+interface Genre {
+  id: number;
+  name: string;
+  slug: string;
+  games_count: number;
+  image_background: string;
+  games: Game[];
+}
+
 // App setup
 const app = express();
-const PORT = 3001;
-const usersFilePath = path.join(__dirname, "data", "users.json");
-const gamesFilePath = path.join(__dirname, "data", "games.json");
-console.log("Full path to games.json:", path.resolve(gamesFilePath));
-console.log("Directory contents:", fs.readdirSync(path.dirname(gamesFilePath)));
-//const data = fs.readFileSync(usersFilePath, "utf-8");
-//console.log("data@@@@:" + JSON.parse(data));
 
 // Middleware
-app.use(
-  cors({
-    origin: "http://localhost:5173", // Update with your Vite frontend URL
-  })
-);
+app.use(cors({ origin: "http://localhost:5173" }));
 app.use(bodyParser.json());
 
 // Helper functions
-//Users
-const readUsers = (): User[] => {
+async function readGenres(): Promise<Genre[]> {
   try {
-    const data = fs.readFileSync(usersFilePath, "utf-8");
-    console.log("data@@@@:" + data);
+    const data = await fs.readFile(GENRES_FILE, "utf-8");
     return JSON.parse(data);
   } catch (error) {
-    console.error("Error reading users file:", error);
+    console.error("Error reading genres file:", error);
     return [];
   }
-};
+}
 
-const writeUsers = (users: User[]): void => {
+async function writeGenres(genres: Genre[]): Promise<void> {
   try {
-    fs.writeFileSync(usersFilePath, JSON.stringify(users, null, 2), "utf-8");
+    await fs.writeFile(GENRES_FILE, JSON.stringify(genres, null, 2));
   } catch (error) {
-    console.error("Error writing users file:", error);
+    console.error("Error writing genres file:", error);
+    throw error;
   }
-};
-
-const readGames = (): User[] => {
-  try {
-    const data = fs.readFileSync(gamesFilePath, "utf-8");
-    console.log("data@@@@:" + data);
-    return JSON.parse(data);
-  } catch (error) {
-    console.error("Error reading games file:", error);
-    return [];
-  }
-};
-
-const writeGames = (games: Game[]): void => {
-  try {
-    fs.writeFileSync(gamesFilePath, JSON.stringify(games, null, 2), "utf-8");
-  } catch (error) {
-    console.error("Error writing games file:", error);
-  }
-};
-
-// Comment out all routes and add just a basic test route
-app.get("/", (req, res) => {
-  res.send("Server is working");
-});
-
-// Then gradually uncomment other routes to find which one causes the crash
+}
 
 // Routes
-app.get("/api/games", (req: Request, res: Response<User[]>) => {
-  const games = readGames();
-  res.json(games);
-});
-app.get("/api/users", (req: Request, res: Response<User[]>) => {
-  const users = readUsers();
-  res.json(users);
-});
+// Add this route with your other routes (before server startup)
 
-/* app.get(
-  "/api/users/:id",
-  (req: Request<{ id: string }>, res: Response<User | { message: string }>) => {
-    const users = readUsers();
-    const user = users.find((u) => u.id === parseInt(req.params.id));
+// GET all games from all genres (with optional filtering)
+app.get("/api/games", async (req, res) => {
+  try {
+    const { search, genre, limit } = req.query;
+    const genres = await readGenres();
 
-    if (user) {
-      res.json(user);
-    } else {
-      res.status(404).json({ message: "User not found" });
-    }
-  }
-);
+    // Aggregate all games with their genre information
+    let allGames = genres.flatMap((genreItem) =>
+      genreItem.games.map((game) => ({
+        ...game,
+        genre: {
+          id: genreItem.id,
+          name: genreItem.name,
+          slug: genreItem.slug,
+          image_background: genreItem.image_background,
+        },
+      }))
+    );
 
-app.post(
-  "/api/users",
-  (req: Request<{}, {}, Omit<User, "id">>, res: Response<User>) => {
-    const users = readUsers();
-    const newUser: User = {
-      id: users.length > 0 ? Math.max(...users.map((u) => u.id)) + 1 : 1,
-      ...req.body,
-    };
-
-    if (!newUser.name || !newUser.email) {
-      return res
-        .status(400)
-        .json({ message: "Name and email are required" } as any);
+    /* // Apply filters if provided
+    if (search) {
+      const searchTerm = search.toString().toLowerCase();
+      allGames = allGames.filter(
+        (game) =>
+          game.name.toLowerCase().includes(searchTerm) ||
+          (game.description &&
+            game.description.toLowerCase().includes(searchTerm))
+      );
     }
 
-    users.push(newUser);
-    writeUsers(users);
-    res.status(201).json(newUser);
-  }
-);
-
-app.patch(
-  "/api/users/:id",
-  (
-    req: Request<{ id: string }, {}, Partial<User>>,
-    res: Response<User | { message: string }>
-  ) => {
-    const users = readUsers();
-    const userId = parseInt(req.params.id);
-    const userIndex = users.findIndex((u) => u.id === userId);
-
-    if (userIndex === -1) {
-      return res.status(404).json({ message: "User not found" });
+    if (genre) {
+      const genreSlug = genre.toString().toLowerCase();
+      allGames = allGames.filter(
+        (game) => game.genre.slug.toLowerCase() === genreSlug
+      );
     }
 
-    const updatedUser = { ...users[userIndex], ...req.body };
-    users[userIndex] = updatedUser;
-    writeUsers(users);
-    res.json(updatedUser);
+    if (limit) {
+      const limitNum = parseInt(limit.toString());
+      allGames = allGames.slice(0, limitNum);
+    } */
+
+    res.json(allGames);
+  } catch (error) {
+    console.error("Error fetching all games:", error);
+    res.status(500).json({ message: "Server error" });
   }
-);
-
-app.delete(
-  "/api/users/:id",
-  (req: Request<{ id: string }>, res: Response<User | { message: string }>) => {
-    const users = readUsers();
-    const userId = parseInt(req.params.id);
-    const userIndex = users.findIndex((u) => u.id === userId);
-
-    if (userIndex === -1) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    const [deletedUser] = users.splice(userIndex, 1);
-    writeUsers(users);
-    res.json(deletedUser);
-  }
-);
-
-// ----- GAMES Routes -----
-app.get("/api/games", (req: Request, res: Response<Game[]>) => {
-  const games = readGames();
-  res.json(games);
 });
 
+// GET all genres
+app.get("/api/genres", async (req: Request, res: Response<Genre[]>) => {
+  try {
+    const genres = await readGenres();
+    res.json(genres);
+  } catch (error) {
+    res.status(500).json([]);
+  }
+});
+
+// GET single genre
 app.get(
-  "/api/games/:id",
-  (req: Request<{ id: string }>, res: Response<Game | { message: string }>) => {
-    const games = readGames();
-    const game = games.find((g) => g.id === parseInt(req.params.id));
-    if (game) {
-      res.json(game);
-    } else {
-      res.status(404).json({ message: "Game not found" });
+  "/api/genres/:id",
+  async (req: Request, res: Response<Genre | { message: string }>) => {
+    try {
+      const genres = await readGenres();
+      const genre = genres.find((g) => g.id === parseInt(req.params.id));
+
+      if (!genre) {
+        return res.status(404).json({ message: "Genre not found" });
+      }
+
+      res.json(genre);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
     }
   }
 );
 
+// POST new genre
 app.post(
-  "/api/games",
-  (req: Request<{}, {}, Omit<Game, "id">>, res: Response<Game>) => {
-    const games = readGames();
-    const newGame: Game = {
-      id: games.length > 0 ? Math.max(...games.map((g) => g.id)) + 1 : 1,
-      ...req.body,
-    };
+  "/api/genres",
+  async (
+    req: Request<{}, {}, Omit<Genre, "id" | "games">>,
+    res: Response<Genre>
+  ) => {
+    try {
+      const genres = await readGenres();
+      const newGenre: Genre = {
+        id: genres.length > 0 ? Math.max(...genres.map((g) => g.id)) + 1 : 1,
+        games: [],
+        ...req.body,
+      };
 
-    if (!newGame.slug || !newGame.name) {
-      return res
-        .status(400)
-        .json({ message: "Slug and name are required" } as any);
+      if (!newGenre.name || !newGenre.slug) {
+        return res
+          .status(400)
+          .json({ message: "Name and slug are required" } as any);
+      }
+
+      genres.push(newGenre);
+      await writeGenres(genres);
+      res.status(201).json(newGenre);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" } as any);
     }
-
-    games.push(newGame);
-    writeGames(games);
-    res.status(201).json(newGame);
   }
 );
 
-app.patch(
-  "/api/games/:id",
-  (
-    req: Request<{ id: string }, {}, Partial<Game>>,
+// PUT update genre
+app.put(
+  "/api/genres/:id",
+  async (
+    req: Request<{ id: string }, {}, Partial<Genre>>,
+    res: Response<Genre | { message: string }>
+  ) => {
+    try {
+      const genres = await readGenres();
+      const genreId = parseInt(req.params.id);
+      const genreIndex = genres.findIndex((g) => g.id === genreId);
+
+      if (genreIndex === -1) {
+        return res.status(404).json({ message: "Genre not found" });
+      }
+
+      // Preserve existing games array
+      const existingGames = genres[genreIndex].games;
+      const updatedGenre = {
+        ...genres[genreIndex],
+        ...req.body,
+        games: existingGames,
+      };
+
+      genres[genreIndex] = updatedGenre;
+      await writeGenres(genres);
+      res.json(updatedGenre);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  }
+);
+
+// DELETE genre
+app.delete(
+  "/api/genres/:id",
+  async (req: Request, res: Response<{ message: string }>) => {
+    try {
+      const genres = await readGenres();
+      const genreId = parseInt(req.params.id);
+      const updatedGenres = genres.filter((g) => g.id !== genreId);
+
+      if (genres.length === updatedGenres.length) {
+        return res.status(404).json({ message: "Genre not found" });
+      }
+
+      await writeGenres(updatedGenres);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  }
+);
+
+// GAMES CRUD within a genre
+
+// POST game to genre
+app.post(
+  "/api/genres/:genreId/games",
+  async (
+    req: Request<{ genreId: string }, {}, Omit<Game, "id">>,
     res: Response<Game | { message: string }>
   ) => {
-    const games = readGames();
-    const gameId = parseInt(req.params.id);
-    const gameIndex = games.findIndex((g) => g.id === gameId);
+    try {
+      const genres = await readGenres();
+      const genreId = parseInt(req.params.genreId);
+      const genreIndex = genres.findIndex((g) => g.id === genreId);
 
-    if (gameIndex === -1) {
-      return res.status(404).json({ message: "Game not found" });
+      if (genreIndex === -1) {
+        return res.status(404).json({ message: "Genre not found" });
+      }
+
+      const genreGames = genres[genreIndex].games;
+      const newGame: Game = {
+        id:
+          genreGames.length > 0
+            ? Math.max(...genreGames.map((g) => g.id)) + 1
+            : 1,
+        ...req.body,
+      };
+
+      if (!newGame.name || !newGame.slug) {
+        return res.status(400).json({ message: "Name and slug are required" });
+      }
+
+      genres[genreIndex].games.push(newGame);
+      await writeGenres(genres);
+      res.status(201).json(newGame);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
     }
-
-    games[gameIndex] = { ...games[gameIndex], ...req.body };
-    writeGames(games);
-    res.json(games[gameIndex]);
   }
 );
 
+// PUT update game in genre
+app.put(
+  "/api/genres/:genreId/games/:gameId",
+  async (
+    req: Request<{ genreId: string; gameId: string }, {}, Partial<Game>>,
+    res: Response<Game | { message: string }>
+  ) => {
+    try {
+      const genres = await readGenres();
+      const genreId = parseInt(req.params.genreId);
+      const gameId = parseInt(req.params.gameId);
+
+      const genreIndex = genres.findIndex((g) => g.id === genreId);
+      if (genreIndex === -1) {
+        return res.status(404).json({ message: "Genre not found" });
+      }
+
+      const gameIndex = genres[genreIndex].games.findIndex(
+        (g) => g.id === gameId
+      );
+      if (gameIndex === -1) {
+        return res.status(404).json({ message: "Game not found" });
+      }
+
+      const updatedGame = {
+        ...genres[genreIndex].games[gameIndex],
+        ...req.body,
+      };
+      genres[genreIndex].games[gameIndex] = updatedGame;
+
+      await writeGenres(genres);
+      res.json(updatedGame);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  }
+);
+
+// DELETE game from genre
 app.delete(
-  "/api/games/:id",
-  (req: Request<{ id: string }>, res: Response<{ message: string }>) => {
-    const games = readGames();
-    const gameId = parseInt(req.params.id);
-    const gameIndex = games.findIndex((g) => g.id === gameId);
+  "/api/genres/:genreId/games/:gameId",
+  async (
+    req: Request<{ genreId: string; gameId: string }>,
+    res: Response<{ message: string }>
+  ) => {
+    try {
+      const genres = await readGenres();
+      const genreId = parseInt(req.params.genreId);
+      const gameId = parseInt(req.params.gameId);
 
-    if (gameIndex === -1) {
-      return res.status(404).json({ message: "Game not found" });
+      const genreIndex = genres.findIndex((g) => g.id === genreId);
+      if (genreIndex === -1) {
+        return res.status(404).json({ message: "Genre not found" });
+      }
+
+      const initialLength = genres[genreIndex].games.length;
+      genres[genreIndex].games = genres[genreIndex].games.filter(
+        (g) => g.id !== gameId
+      );
+
+      if (genres[genreIndex].games.length === initialLength) {
+        return res.status(404).json({ message: "Game not found" });
+      }
+
+      await writeGenres(genres);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
     }
-
-    games.splice(gameIndex, 1);
-    writeGames(games);
-    res.status(204).send();
   }
 );
 
-// Add this temporary route
-app.get("/api/test-games", (req, res) => {
-  try {
-    const rawData = fs.readFileSync(gamesFilePath, "utf-8");
-    res.send(rawData); // Return raw file content
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
+// Start server
+const server = app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
 });
 
-app.get("/api/debug", (req, res) => {
-  res.json({
-    __dirname,
-    gamesFilePath,
-    fileExists: fs.existsSync(gamesFilePath),
+// Handle process termination
+process.on("SIGINT", () => {
+  console.log("\nServer shutting down...");
+  server.close(() => {
+    console.log("Server process terminated");
+    process.exit(0);
   });
-}); */
-// Start server
-try {
-  app.listen(PORT, () => {
-    console.log(`__dirname:${__dirname}`);
-    console.log(`gamesFilePath:${gamesFilePath}`);
-    console.log(`fileExists:${fs.existsSync(gamesFilePath)}`);
-    console.log(`Server running on http://localhost:${PORT}`);
-  });
-} catch (error) {
-  console.log("Server failed to start:", error);
-}
+});
+
+// Handle uncaught exceptions
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught Exception:", err);
+  server.close(() => process.exit(1));
+});
+
+// Handle unhandled rejections
+process.on("unhandledRejection", (reason, promise) => {
+  console.error("Unhandled Rejection at:", promise, "reason:", reason);
+});

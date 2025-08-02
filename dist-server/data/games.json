@@ -1,0 +1,38 @@
+[
+  {
+    "id": 3498,
+    "slug": "grand-theft-auto-v",
+    "name": "Grand Theft Auto V",
+    "added": 18995
+  },
+  {
+    "id": 3328,
+    "slug": "the-witcher-3-wild-hunt",
+    "name": "The Witcher 3: Wild Hunt",
+    "added": 18127
+  },
+  {
+    "id": 5286,
+    "slug": "tomb-raider",
+    "name": "Tomb Raider (2013)",
+    "added": 14967
+  },
+  {
+    "id": 4291,
+    "slug": "counter-strike-global-offensive",
+    "name": "Counter-Strike: Global Offensive",
+    "added": 14774
+  },
+  {
+    "id": 12020,
+    "slug": "left-4-dead-2",
+    "name": "Left 4 Dead 2",
+    "added": 14489
+  },
+  {
+    "id": 5679,
+    "slug": "the-elder-scrolls-v-skyrim",
+    "name": "The Elder Scrolls V: Skyrim",
+    "added": 14391
+  }
+]
