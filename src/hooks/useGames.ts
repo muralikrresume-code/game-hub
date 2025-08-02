@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import apiClient from "../services/api-client";
 import { CanceledError } from "axios";
 
-interface Game {
+export interface Game {
   id: number;
   name: string;
-  genre: number;
+  background_image: string;
 }
 
 interface FeatchGamesResponse {
@@ -14,15 +14,15 @@ interface FeatchGamesResponse {
 }
 
 const useGames = () => {
-  const [games, setGames] = useState<Game[]>();
+  const [games, setGames] = useState<Game[]>([]);
   const [error, setError] = useState();
 
   useEffect(() => {
     const controller = new AbortController();
     apiClient
-      .get<Game[]>("games", { signal: controller.signal })
+      .get<FeatchGamesResponse>("games", { signal: controller.signal })
       .then((res) => {
-        setGames(res.data);
+        setGames(res.data.results);
 
         return () => controller.abort();
       })
