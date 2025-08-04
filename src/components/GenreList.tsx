@@ -16,8 +16,7 @@ interface Props {
   selectedGenre: Genre | null;
 }
 
-//const GenreList = ({ selectedGenre, onSelectGenre }: Props) => {
-const GenreList = () => {
+const GenreList = ({ selectedGenre, onSelectGenre }: Props) => {
   const { data, isLoading, error } = useGenres();
 
   if (error) return null;
@@ -37,13 +36,13 @@ const GenreList = () => {
                 boxSize="32px"
                 borderRadius={8}
                 objectFit="cover"
-                //src={getCroppedImageUrl(genre.image_background)}
+                src={getCroppedImageUrl(genre.image_background)}
               />
               <Button
                 whiteSpace="normal"
                 textAlign="left"
-                //fontWeight={genre.id === selectedGenre?.id ? "bold" : "normal"}
-                //onClick={() => onSelectGenre(genre)}
+                fontWeight={genre.id === selectedGenre?.id ? "bold" : "normal"}
+                onClick={() => onSelectGenre(genre)}
                 fontSize="md"
                 variant="link"
               >
